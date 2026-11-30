@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 const tierScanService = require('../services/tierScanService');
 
 module.exports = {
@@ -131,7 +132,7 @@ module.exports = {
                     embed.setFooter({ text: `+${records.length - 5} more. Use /tierscan list to see all.` });
                 }
 
-                await interaction.editReply({ embeds: [embed] });
+                await interaction.editReply(componentMessage(embed.data));
 
                 // Post to output channel if configured
                 await this.postToOutput(interaction.client, records);
@@ -183,7 +184,7 @@ module.exports = {
         const records = tierScanService.getRecords(filter);
         const { embed, totalPages } = tierScanService.buildListEmbeds(records, page);
 
-        await interaction.reply({ embeds: [embed], ephemeral: true });
+        await interaction.reply(componentMessage(embed.data, { ephemeral: true }));
     },
 
     async handleMarkStatus(interaction) {
@@ -265,7 +266,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply(componentMessage(embed.data, { ephemeral: true }));
         }
 
         await interaction.reply({
@@ -284,7 +285,7 @@ module.exports = {
 
             for (const record of records.slice(0, 10)) {
                 const embed = tierScanService.buildRecordEmbed(record);
-                await channel.send({ embeds: [embed] });
+                await channel.send(componentMessage(embed.data));
             }
 
             if (records.length > 10) {

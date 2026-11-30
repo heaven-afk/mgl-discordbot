@@ -3,6 +3,7 @@ const announcementTypes = require('../config/announcementTypes.json');
 const announcementConfig = require('../config/announcementConfig.json');
 const { buildAnnouncementEmbed } = require('../modules/embedBuilder');
 const { buildActionRows } = require('../modules/buttonBuilder');
+const { componentMessage } = require('../modules/componentMessage');
 const permissionGuard = require('../modules/permissionGuard');
 
 module.exports = {
@@ -61,19 +62,14 @@ module.exports = {
         try {
             // 3. Build Components
             const embed = buildAnnouncementEmbed(config, { banner });
-            const components = buildActionRows(config.buttons);
+            const rows = buildActionRows(config.buttons);
 
             // 4. Send Message
-            const messagePayload = {
-                embeds: [embed],
-                components: components
-            };
-
-            if (role) {
-                messagePayload.content = `<@&${role.id}>`;
-            }
-
-            await channel.send(messagePayload);
+            await channel.send(componentMessage(embed.data, {
+                rows,
+                content: role ? `<@&${role.id}>` : undefined,
+                roles: role ? [role.id] : []
+            }));
 
             // 5. Confirm
             await interaction.reply({

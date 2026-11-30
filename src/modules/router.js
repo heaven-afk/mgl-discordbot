@@ -1,4 +1,5 @@
 const { EmbedBuilder } = require('discord.js');
+const { componentMessage } = require('./componentMessage');
 const announcementConfig = require('../config/announcementConfig.json');
 
 /**
@@ -24,7 +25,6 @@ async function routeSubmission(client, type, submissionData, user, guild) {
 
     // 2. Build Review Embed
     // We import here to avoid circular dependencies if any
-    const { buildSubmissionEmbed } = require('./embedBuilder');
     const embed = new EmbedBuilder()
         .setAuthor({
             name: `${user.tag} (${user.id})`,
@@ -52,10 +52,7 @@ async function routeSubmission(client, type, submissionData, user, guild) {
     }
 
     // 4. Send to Channel
-    return await channel.send({
-        content: content || null,
-        embeds: [embed]
-    });
+    return channel.send(componentMessage(embed.data, { content, roles: content ? [roleId] : [] }));
 }
 
 module.exports = {

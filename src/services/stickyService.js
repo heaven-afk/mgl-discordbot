@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 
 const STORAGE_PATH = path.join(__dirname, '../storage/stickyNotes.json');
 
@@ -194,25 +195,8 @@ class StickyService {
 
     // ─── Payload Building ────────────────────────────────
 
-    buildStickyPayload(note) {
-        const payload = {};
-
-        if (note.outputMode === 'embed') {
-            const embed = new EmbedBuilder()
-                .setTitle(note.embedSettings?.title || '<:MGLwhite:1405648585218982009> MGL Sticky Note')
-                .setDescription(note.content)
-                .setColor(note.embedSettings?.color || '#FFFF00')
-                .setTimestamp();
-
-            if (note.embedSettings?.footer) {
-                embed.setFooter({ text: note.embedSettings.footer });
-            }
-
-            payload.embeds = [embed];
-        } else {
-            // Text mode
-            payload.content = `<:MGLwhite:1405648585218982009> **MGL Sticky Note**\n${note.content}`;
-        }
+    buildStickyPayload(note, preview) {
+        const components = [];
 
         // Add button components if configured
         if (note.components && note.components.length > 0) {
@@ -231,10 +215,21 @@ class StickyService {
                 if (comp.emoji) button.setEmoji(comp.emoji);
                 row.addComponents(button);
             }
-            payload.components = [row];
+            components.push(row);
         }
 
-        return payload;
+        if (note.outputMode === 'embed') {
+            const embed = new EmbedBuilder()
+                .setTitle(note.embedSettings?.title || '<:MGLwhite:1405648585218982009> MGL Sticky Note')
+                .setDescription(note.content)
+                .setColor(note.embedSettings?.color || '#FFFF00')
+                .setTimestamp();
+            if (note.embedSettings?.footer) embed.setFooter({ text: note.embedSettings.footer });
+            return componentMessage(embed.data, { rows: components, content: preview, ephemeral: Boolean(preview) });
+        }
+
+        const content = `<:MGLwhite:1405648585218982009> **MGL Sticky Note**\n${note.content}`;
+        return { content: preview ? `${preview}\n${content}` : content, components, ephemeral: Boolean(preview) };
     }
 
     /**
@@ -243,7 +238,7 @@ class StickyService {
     previewSticky(channelId) {
         const note = this.notes[channelId];
         if (!note) throw new Error('No sticky note in this channel.');
-        return this.buildStickyPayload(note);
+        return this.buildStickyPayload(note, `<:MGLwhite:1405648585218982009> **Preview** of sticky in <#${channelId}>:`);
     }
 }
 

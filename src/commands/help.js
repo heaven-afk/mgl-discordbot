@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -26,6 +27,7 @@ module.exports = {
         const communityCommands = [
             '🎨 `/embed` — Create a professional formatted rich embed message',
             '📌 `/sticky` — Manage persistent MGL sticky notes for channels',
+            '🔔 `/notify` — Send new social posts to a Discord channel',
             '📢 `/announce` — Post a structured announcement embed',
             '📣 `/announcement` — Manage and schedule announcements'
         ];
@@ -59,6 +61,6 @@ module.exports = {
         ];
         embed.addFields({ name: '🛡️ Moderation & Administration', value: adminCommands.join('\n'), inline: false });
 
-        await interaction.reply({ embeds: [embed] });
+        await interaction.reply(componentMessage(embed.data));
     },
 };

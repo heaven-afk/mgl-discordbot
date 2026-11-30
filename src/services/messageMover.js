@@ -1,4 +1,5 @@
-const { AttachmentBuilder, ChannelType } = require('discord.js');
+const { AttachmentBuilder, ChannelType, MessageFlags } = require('discord.js');
+const { copyComponentMessage } = require('../modules/componentMessage');
 const { delay } = require('../utils/rateLimit');
 
 /**
@@ -56,6 +57,15 @@ class MessageMover {
         const time = Math.floor(msg.createdTimestamp / 1000);
         const header = `**Originally sent by ${msg.author.username}** • <t:${time}:f>\n`;
         return `${header}${msg.content || ''}`;
+    }
+
+    buildCopyPayload(message, keepAuthorContext) {
+        const content = this.formatContent(message, keepAuthorContext);
+        const files = this.extractAttachments(message);
+        if (message.flags.has(MessageFlags.IsComponentsV2)) {
+            return copyComponentMessage(message, content, files);
+        }
+        return { content: content || null, files, embeds: message.embeds || [] };
     }
 
     /**
@@ -164,17 +174,10 @@ class MessageMover {
             }
 
             try {
-                const content = this.formatContent(msg, keepAuthorContext);
-                const files = this.extractAttachments(msg);
-                const embeds = msg.embeds || [];
+                const payload = this.buildCopyPayload(msg, keepAuthorContext);
+                if (!payload.content && !payload.components?.length && !payload.files.length && !payload.embeds?.length) continue;
 
-                if (!content && files.length === 0 && embeds.length === 0) continue;
-
-                await destination.send({
-                    content: content || null,
-                    files: files,
-                    embeds: embeds
-                });
+                await destination.send(payload);
 
                 if (deleteOriginal) {
                     await msg.delete().catch(() => { });
@@ -224,17 +227,9 @@ class MessageMover {
                     : allMsgs.slice(1);
 
                 const matchedTags = this.mapTags(post, sourceForum, destinationForum);
-                const initialContent = this.formatContent(starter, keepAuthorContext);
-                const initialFiles = this.extractAttachments(starter);
-                const initialEmbeds = starter.embeds || [];
-
                 const newPost = await destinationForum.threads.create({
                     name: post.name,
-                    message: {
-                        content: initialContent || null,
-                        files: initialFiles,
-                        embeds: initialEmbeds
-                    },
+                    message: this.buildCopyPayload(starter, keepAuthorContext),
                     appliedTags: matchedTags
                 });
 
@@ -255,17 +250,10 @@ class MessageMover {
                         await interaction.editReply(`🚚 **Moving Forum Post** (${i + 1}/${totalPosts}): **${post.name}**\nOverall Posts: ${progressBar}\nThread replies: ${r + 1}/${totalReplies} ${threadProgressBar}`).catch(() => {});
                     }
 
-                    const content = this.formatContent(reply, keepAuthorContext);
-                    const files = this.extractAttachments(reply);
-                    const embeds = reply.embeds || [];
+                    const payload = this.buildCopyPayload(reply, keepAuthorContext);
+                    if (!payload.content && !payload.components?.length && !payload.files.length && !payload.embeds?.length) continue;
 
-                    if (!content && files.length === 0 && embeds.length === 0) continue;
-
-                    await newPost.send({
-                        content: content || null,
-                        files: files,
-                        embeds: embeds
-                    });
+                    await newPost.send(payload);
 
                     await delay(1000);
                 }
@@ -324,17 +312,9 @@ class MessageMover {
         }
 
         const title = `Moved from #${sourceChannel.name}`;
-        const initialContent = this.formatContent(starter, keepAuthorContext);
-        const initialFiles = this.extractAttachments(starter);
-        const initialEmbeds = starter.embeds || [];
-
         const newPost = await destinationForum.threads.create({
             name: title,
-            message: {
-                content: initialContent || null,
-                files: initialFiles,
-                embeds: initialEmbeds
-            }
+            message: this.buildCopyPayload(starter, keepAuthorContext)
         });
 
         if (deleteOriginal) {
@@ -354,17 +334,10 @@ class MessageMover {
                 await interaction.editReply(`🚚 **Moving Messages into Forum Post**: ${i + 2}/${totalMsgs}\nProgress: ${bar}`).catch(() => {});
             }
 
-            const content = this.formatContent(reply, keepAuthorContext);
-            const files = this.extractAttachments(reply);
-            const embeds = reply.embeds || [];
+            const payload = this.buildCopyPayload(reply, keepAuthorContext);
+            if (!payload.content && !payload.components?.length && !payload.files.length && !payload.embeds?.length) continue;
 
-            if (!content && files.length === 0 && embeds.length === 0) continue;
-
-            await newPost.send({
-                content: content || null,
-                files: files,
-                embeds: embeds
-            });
+            await newPost.send(payload);
 
             if (deleteOriginal) {
                 await reply.delete().catch(() => {});

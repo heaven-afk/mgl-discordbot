@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 const permissionService = require('../services/permissionService');
 
 module.exports = {
@@ -138,6 +139,6 @@ module.exports = {
             });
         }
 
-        await interaction.reply({ embeds: [embed], ephemeral: true });
+        await interaction.reply(componentMessage(embed.data, { ephemeral: true }));
     }
 };

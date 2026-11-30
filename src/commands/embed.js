@@ -5,8 +5,9 @@ const {
     TextInputBuilder,
     TextInputStyle,
     ActionRowBuilder,
-    EmbedBuilder
+    resolveColor
 } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -228,37 +229,13 @@ module.exports = {
             // Auto-parse the content
             const parsed = this.parseContent(rawContent);
 
-            // Build embed
-            const embed = new EmbedBuilder()
-                .setColor(colorHex)
-                .setTimestamp();
-
-            if (parsed.title) {
-                embed.setTitle(parsed.title);
-            }
-
-            if (parsed.description) {
-                embed.setDescription(parsed.description);
-            }
-
-            // Add detected fields/sections
-            if (parsed.fields.length > 0) {
-                for (const field of parsed.fields) {
-                    // Truncate field values to Discord limit
-                    const value = field.value.length > 1024
-                        ? field.value.substring(0, 1021) + '...'
-                        : field.value;
-                    embed.addFields({ name: field.name, value: value || '\u200b' });
-                }
-            }
-
-            if (imageUrl && imageUrl.startsWith('http')) {
-                embed.setImage(imageUrl);
-            }
-
-            if (footer) {
-                embed.setFooter({ text: footer });
-            }
+            const card = {
+                ...parsed,
+                color: resolveColor(colorHex),
+                timestamp: new Date().toISOString(),
+                image: /^https?:\/\//i.test(imageUrl) ? { url: imageUrl } : undefined,
+                footer: footer ? { text: footer } : undefined
+            };
 
             // Get target channel
             const channel = await interaction.client.channels.fetch(channelId).catch(() => null);
@@ -267,12 +244,10 @@ module.exports = {
             }
 
             // Send
-            const payload = { embeds: [embed] };
-            if (roleId) {
-                payload.content = `<@&${roleId}>`;
-            }
-
-            await channel.send(payload);
+            await channel.send(componentMessage(card, {
+                content: roleId ? `<@&${roleId}>` : undefined,
+                roles: roleId ? [roleId] : []
+            }));
 
             await interaction.editReply({
                 content: `✅ Embed posted in ${channel}.`

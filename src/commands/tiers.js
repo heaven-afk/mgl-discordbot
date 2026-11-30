@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 const permissionService = require('../services/permissionService');
 
 module.exports = {
@@ -49,6 +50,6 @@ module.exports = {
             value: 'Access is hierarchical. If you have Tier 3, you also have access to all Tier 2 and Tier 1 commands. Server Administrators automatically have High Access.'
         });
 
-        await interaction.reply({ embeds: [embed] });
+        await interaction.reply(componentMessage(embed.data));
     }
 };

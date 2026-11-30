@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { Client, Collection, GatewayIntentBits, Events } = require('discord.js');
 const stickyService = require('./services/stickyService');
+const notifyService = require('./services/notifyService');
 const autoreactService = require('./services/autoreactService');
 const smartService = require('./services/smartService');
 const smartConfig = require('./services/smartConfig');
@@ -42,6 +43,7 @@ client.once(Events.ClientReady, (c) => {
 
     // Initialize sticky service
     stickyService.init(client);
+    notifyService.init(client);
 
     // Initialize AI client
     try {

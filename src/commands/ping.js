@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -6,7 +7,8 @@ module.exports = {
         .setDescription('Replies with the bot\'s current latency and uptime.'),
 
     async execute(interaction) {
-        const sent = await interaction.reply({ content: 'Pinging...', fetchReply: true });
+        await interaction.deferReply();
+        const sent = await interaction.fetchReply();
 
         const roundtripLatency = sent.createdTimestamp - interaction.createdTimestamp;
         const websocketHeartbeat = interaction.client.ws.ping;
@@ -33,6 +35,6 @@ module.exports = {
             .setTimestamp()
             .setFooter({ text: `Requested by ${interaction.user.tag}`, iconURL: interaction.user.displayAvatarURL() });
 
-        await interaction.editReply({ content: null, embeds: [embed] });
+        await interaction.editReply(componentMessage(embed.data));
     },
 };

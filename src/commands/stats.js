@@ -1,4 +1,5 @@
 const { SlashCommandBuilder } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 const statsService = require('../services/statsService');
 
 module.exports = {
@@ -42,7 +43,7 @@ module.exports = {
                     return interaction.editReply('Invalid statistics type.');
             }
 
-            await interaction.editReply({ embeds: [embed] });
+            await interaction.editReply(componentMessage(embed.data));
         } catch (error) {
             console.error(error);
             await interaction.editReply('Failed to retrieve statistics.');

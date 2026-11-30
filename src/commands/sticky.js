@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder, ChannelType } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 const stickyService = require('../services/stickyService');
 
 module.exports = {
@@ -131,7 +132,7 @@ module.exports = {
             embed.addFields({ name: 'Repost Interval', value: `${repostInterval} min`, inline: true });
         }
 
-        await interaction.reply({ embeds: [embed], ephemeral: true });
+        await interaction.reply(componentMessage(embed.data, { ephemeral: true }));
     },
 
     async handleEdit(interaction) {
@@ -218,7 +219,7 @@ module.exports = {
             embed.setFooter({ text: `+${stickies.length - 15} more sticky notes` });
         }
 
-        await interaction.reply({ embeds: [embed], ephemeral: true });
+        await interaction.reply(componentMessage(embed.data, { ephemeral: true }));
     },
 
     async handleToggle(interaction) {
@@ -240,8 +241,6 @@ module.exports = {
 
         try {
             const payload = stickyService.previewSticky(channel.id);
-            payload.ephemeral = true;
-            payload.content = `<:MGLwhite:1405648585218982009> **Preview** of sticky in <#${channel.id}>:\n${payload.content || ''}`;
             await interaction.reply(payload);
         } catch (error) {
             await interaction.reply({ content: `❌ ${error.message}`, ephemeral: true });

@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
+const { componentMessage } = require('../modules/componentMessage');
 const smartConfig = require('../services/smartConfig');
 
 module.exports = {
@@ -259,6 +260,6 @@ module.exports = {
             )
             .setTimestamp();
 
-        await interaction.reply({ embeds: [embed], ephemeral: true });
+        await interaction.reply(componentMessage(embed.data, { ephemeral: true }));
     },
 };

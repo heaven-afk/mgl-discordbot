@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { AttachmentBuilder } = require('discord.js');
+const { AttachmentBuilder, MessageFlags } = require('discord.js');
 
 class BackupService {
     async createBackup(channel, range = '100', user) {
@@ -40,6 +40,9 @@ class BackupService {
                     size: a.size
                 })),
                 embeds: msg.embeds,
+                ...(msg.flags.has(MessageFlags.IsComponentsV2) && {
+                    components: msg.components.map(component => component.toJSON())
+                }),
                 reactions: Array.from(msg.reactions.cache.values()).map(r => ({
                     emoji: r.emoji.name,
                     count: r.count

@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { AttachmentBuilder } = require('discord.js');
+const { AttachmentBuilder, MessageFlags } = require('discord.js');
 
 /**
  * Service to handle full channel archiving (no message limit)
@@ -86,6 +86,9 @@ class ArchiveService {
                     color: e.color,
                     fields: e.fields
                 })),
+                ...(msg.flags.has(MessageFlags.IsComponentsV2) && {
+                    components: msg.components.map(component => component.toJSON())
+                }),
                 reactions: Array.from(msg.reactions.cache.values()).map(r => ({
                     emoji: r.emoji.name || r.emoji.id,
                     count: r.count

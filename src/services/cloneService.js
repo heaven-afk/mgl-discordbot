@@ -1,4 +1,5 @@
-const { ChannelType } = require('discord.js');
+const { ChannelType, MessageFlags } = require('discord.js');
+const { copyComponentMessage } = require('../modules/componentMessage');
 const { delay } = require('../utils/rateLimit');
 
 /**
@@ -75,13 +76,16 @@ class CloneService {
                 const embeds = msg.embeds;
                 const files = Array.from(msg.attachments.values()).map(a => a.url);
 
-                if (!content && embeds.length === 0 && files.length === 0) continue;
-
-                await targetChannel.send({
-                    content: content ? `**${msg.author.username}:** ${content}` : null,
-                    embeds: embeds,
-                    files: files
-                });
+                if (msg.flags.has(MessageFlags.IsComponentsV2)) {
+                    await targetChannel.send(copyComponentMessage(msg, `**${msg.author.username}:**`, files));
+                } else {
+                    if (!content && embeds.length === 0 && files.length === 0) continue;
+                    await targetChannel.send({
+                        content: content ? `**${msg.author.username}:** ${content}` : null,
+                        embeds,
+                        files
+                    });
+                }
 
                 clonedCount++;
                 await delay(1000); // Rate limit protection
