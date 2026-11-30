@@ -26,10 +26,13 @@ Use `/notify add` with a source and a destination channel. You need **Manage Ser
 | --- | --- |
 | YouTube | A `UC...` channel ID or `https://www.youtube.com/channel/UC...` link. You can find the ID under **Share channel** → **Copy channel ID** on the channel page. |
 | TikTok | Paste a public profile URL such as `https://www.tiktok.com/@majorgamingleague`. The bot reads TikTok's public creator embed. An RSS.app XML feed also works. |
-| Instagram | Paste the connected profile URL, such as `https://www.instagram.com/majorgaming.ng/`, or use an RSS.app XML feed if one is available. |
+| Instagram | Paste a profile URL such as `https://www.instagram.com/majorgaming.ng/`. The bot can read posts and Reels shown in the public profile embed, a connected Meta account's media feed, or an RSS.app XML feed. |
+| Facebook | Paste an RSS.app XML feed for a public Facebook Page or group. |
 | Other socials | Paste an RSS.app XML feed URL for a public source it supports, such as X or Bluesky. |
 
 The bot polls feeds about every five minutes while running. Adding a source skips posts already in its feed. In the MGL server, leaving the channel blank uses the default media channel configured in `src/config/notify.json`. New subscriptions in that channel default to a spoiler-wrapped Community ping.
+
+The MGL Instagram and TikTok accounts are preconfigured for that channel. On hosts with a temporary filesystem, these defaults are recreated on startup and the bot checks recent cards in the media channel before sending. Keep Read Message History enabled in that channel. Use persistent storage to retain manual subscriptions and opted-out defaults across deploys and restarts.
 
 Use `/notifystatus` to see watched accounts, destination channels, feed health, queued alerts, and role settings. Use `/notify remove` with a subscription ID to stop watching a source.
 

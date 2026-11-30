@@ -132,12 +132,40 @@ async function fetchFeed(url) {
     return url.startsWith(TIKTOK_EMBED) ? parseTikTokProfile(data, url) : parseFeed(data);
 }
 
+async function fetchPublicInstagram(profileUrl, handle) {
+    const { data: html } = await axios.get(`${profileUrl}embed/`, {
+        responseType: 'text', maxRedirects: 0, maxContentLength: 2 * 1024 * 1024,
+        signal: AbortSignal.timeout(10_000), timeout: 10_000
+    });
+
+    for (const [, value] of html.matchAll(/"contextJSON"\s*:\s*("(?:[^"\\]|\\.)*")/g)) {
+        const profile = JSON.parse(JSON.parse(value)).context;
+        if (profile?.username?.toLowerCase() !== handle) continue;
+        if (!Array.isArray(profile.graphql_media)) throw new Error('The public Instagram embed did not return posts.');
+
+        const posts = new Map();
+        for (const { shortcode_media: media } of profile.graphql_media) {
+            if (!media?.id || !/^[\w-]+$/.test(media.shortcode || '') || media.owner?.username?.toLowerCase() !== handle) continue;
+            const id = entryId(String(media.id));
+            posts.set(id, {
+                id,
+                url: `${INSTAGRAM_PROFILE}${media.is_video ? 'reel' : 'p'}/${media.shortcode}/`,
+                title: media.edge_media_to_caption?.edges?.[0]?.node?.text?.slice(0, 600) || '',
+                image: imageUrl(media.display_url),
+                published: Number(media.taken_at_timestamp) * 1000 || 0
+            });
+        }
+        return { title: profile.full_name?.trim().slice(0, 100) || `@${handle}`, posts: [...posts.values()] };
+    }
+    throw new Error('Instagram did not expose a public profile feed. Use a connected Meta account or RSS.app feed.');
+}
+
 async function fetchInstagram(profileUrl) {
+    const handle = new URL(profileUrl).pathname.split('/')[1];
     const token = process.env.NOTIFY_INSTAGRAM_ACCESS_TOKEN?.trim();
     const accountId = process.env.NOTIFY_INSTAGRAM_ACCOUNT_ID?.trim();
-    if (!token || !/^\d+$/.test(accountId || '')) {
-        throw new Error('Instagram requires a configured Meta account ID and access token, or an RSS.app feed URL.');
-    }
+    if (!token && !accountId) return fetchPublicInstagram(profileUrl, handle);
+    if (!token || !/^\d+$/.test(accountId || '')) throw new Error('Instagram requires both a valid Meta account ID and access token.');
 
     const options = {
         headers: { Authorization: `Bearer ${token}` },
@@ -147,7 +175,6 @@ async function fetchInstagram(profileUrl) {
     };
     const accountUrl = `${INSTAGRAM_API}/${accountId}`;
     const { data: account } = await axios.get(accountUrl, { ...options, params: { fields: 'username' } });
-    const handle = new URL(profileUrl).pathname.split('/')[1];
     if (account.username?.toLowerCase() !== handle) throw new Error('The configured Meta account does not match this Instagram profile.');
 
     const { data: feed } = await axios.get(`${accountUrl}/media`, {

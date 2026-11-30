@@ -1,5 +1,19 @@
 {
     "guildId": "841455860940931084",
     "defaultChannelId": "1388155711833374730",
-    "defaultRoleId": "1269450190394228837"
+    "defaultRoleId": "1269450190394228837",
+    "defaultSources": [
+        {
+            "id": "mgl-instagram",
+            "source": "https://www.instagram.com/majorgaming.ng/",
+            "title": "@majorgaming.ng",
+            "after": "2026-11-30T15:58:03.000Z"
+        },
+        {
+            "id": "mgl-tiktok",
+            "source": "https://www.tiktok.com/@majorgamingleague",
+            "title": "@majorgamingleague",
+            "after": "2026-11-30T13:25:39.000Z"
+        }
+    ]
 }

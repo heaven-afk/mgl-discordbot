@@ -30,10 +30,11 @@ function notificationMessage(feedTitle, post, { test = false, sourceUrl } = {}) 
     const tiktokHandle = host === 'tiktok.com' && /^\/@([\w.]+)\/(?:video|photo)\//.exec(url.pathname)?.[1];
     const isYoutube = ['youtube.com', 'youtu.be', 'm.youtube.com'].includes(host);
     const isInstagram = host === 'instagram.com';
-    const platform = tiktokHandle ? 'TikTok' : isYoutube ? 'YouTube' : isInstagram ? 'Instagram' : 'Social update';
+    const isFacebook = ['facebook.com', 'm.facebook.com', 'fb.watch'].includes(host);
+    const platform = tiktokHandle ? 'TikTok' : isYoutube ? 'YouTube' : isInstagram ? 'Instagram' : isFacebook ? 'Facebook' : 'Social update';
     const caption = post.title?.replace(/\s+/g, ' ').trim();
     const title = post.creator || feedTitle.replace(/^TikTok · /, '');
-    const action = tiktokHandle ? 'Watch on TikTok' : isYoutube ? 'Watch on YouTube' : isInstagram ? 'Open on Instagram' : 'Open post';
+    const action = tiktokHandle || isYoutube ? `Watch on ${platform}` : isInstagram || isFacebook ? `Open on ${platform}` : 'Open post';
     const row = new ActionRowBuilder();
 
     // Discord link buttons accept URLs up to 512 characters.
@@ -99,6 +100,12 @@ class NotifyService {
             }
         }
 
+        try {
+            this.ensureDefaultSubscriptions();
+        } catch (error) {
+            console.error('[Notify] Could not save the default subscriptions:', error.message);
+            return;
+        }
         this.ready = true;
         const run = async () => {
             try {
@@ -120,9 +127,31 @@ class NotifyService {
         this.subscriptions = subscriptions;
     }
 
+    ensureDefaultSubscriptions() {
+        if (!this.client.guilds.cache.has(defaults.guildId)) return;
+        const sources = defaults.defaultSources.map(source => ({ ...source, url: getFeedUrl(source.source) }));
+        const missing = sources.filter(source => !this.subscriptions.some(subscription =>
+            subscription.guildId === defaults.guildId && subscription.url === source.url));
+        if (!missing.length) return;
+
+        this.save([...this.subscriptions, ...missing.map(source => ({
+            id: source.id,
+            guildId: defaults.guildId,
+            channelId: defaults.defaultChannelId,
+            roleId: defaults.defaultRoleId,
+            roleMode: 'spoiler',
+            url: source.url,
+            title: source.title,
+            createdAt: Date.parse(source.after) + 1000,
+            seen: [],
+            pending: [],
+            managed: true
+        }))]);
+    }
+
     list(guildId) {
         if (!this.ready) throw new Error('Subscription storage is unavailable.');
-        return this.subscriptions.filter(subscription => subscription.guildId === guildId);
+        return this.subscriptions.filter(subscription => subscription.guildId === guildId && !subscription.disabled);
     }
 
     recordHealth(id, changes) {
@@ -170,7 +199,11 @@ class NotifyService {
     remove(guildId, id) {
         const subscription = this.list(guildId).find(item => item.id === id);
         if (!subscription) return false;
-        this.save(this.subscriptions.filter(item => item !== subscription));
+        if (subscription.managed) {
+            this.update(subscription, { disabled: true, pending: [] });
+        } else {
+            this.save(this.subscriptions.filter(item => item !== subscription));
+        }
         this.health.delete(id);
         return true;
     }
@@ -191,9 +224,14 @@ class NotifyService {
     async poll() {
         const feeds = new Map();
         for (const original of this.subscriptions) {
+            if (original.disabled && !original.mentionCleanup?.length) continue;
             let subscription = original;
             try {
                 if (!this.subscriptions.includes(subscription)) continue;
+                if (subscription.disabled) {
+                    await this.deliver(subscription);
+                    continue;
+                }
                 if (!feeds.has(subscription.url)) feeds.set(subscription.url, this.readFeed(subscription.url));
                 const feed = await feeds.get(subscription.url);
                 if (!this.subscriptions.includes(subscription)) continue;
@@ -204,8 +242,8 @@ class NotifyService {
                     .filter(post => !known.has(post.id) && (!post.published || post.published >= subscription.createdAt))
                     .reverse()
                     .sort((a, b) => a.published - b.published);
-                if (newPosts.length) {
-                    subscription = this.update(subscription, { pending: [...subscription.pending, ...newPosts] });
+                if (newPosts.length || feed.title !== subscription.title) {
+                    subscription = this.update(subscription, { title: feed.title, pending: [...subscription.pending, ...newPosts] });
                 }
             } catch (error) {
                 if (this.subscriptions.some(item => item.id === subscription.id)) {
@@ -237,8 +275,17 @@ class NotifyService {
         }
         subscription = this.subscriptions.find(item => item.id === subscription.id);
 
-        while (subscription?.pending.length && this.subscriptions.includes(subscription)) {
+        // Managed feeds can be recreated on Render hosts with a temporary filesystem.
+        // Check recent bot cards before sending queued posts to avoid repeating them.
+        const recent = subscription?.managed && subscription.pending.length ? await channel.messages.fetch({ limit: 100 }) : null;
+        const deliveredCards = recent?.filter(message => message.author.id === this.client.user.id)
+            .map(message => JSON.stringify(message.components));
+        while (subscription?.pending.length && !subscription.disabled && this.subscriptions.includes(subscription)) {
             const [post, ...pending] = subscription.pending;
+            if (deliveredCards?.some(components => components.includes(JSON.stringify(post.url)))) {
+                subscription = this.update(subscription, { pending, seen: [...subscription.seen, post.id].slice(-HISTORY_SIZE) });
+                continue;
+            }
             const nonce = createHash('sha256').update(`${subscription.id}:${post.id}`).digest('hex').slice(0, 24);
             let payload = notificationMessage(subscription.title, post, { sourceUrl: subscription.url });
             const role = channel.guild?.roles.cache.get(subscription.roleId);
