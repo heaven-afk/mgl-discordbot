@@ -1,5 +1,6 @@
 const { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } = require('discord.js');
 const notifyService = require('../services/notifyService');
+const defaults = require('../config/notify.json');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -14,8 +15,7 @@ module.exports = {
                 .setMaxLength(300).setRequired(true))
             .addChannelOption(option => option.setName('channel')
                 .setDescription('Discord channel for the notifications')
-                .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-                .setRequired(true)))
+                .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)))
         .addSubcommand(sub => sub.setName('list')
             .setDescription('List social feeds watched in this server')
             .addIntegerOption(option => option.setName('page')
@@ -25,11 +25,14 @@ module.exports = {
             .addStringOption(option => option.setName('id')
                 .setDescription('Subscription ID from /notify list').setRequired(true)))
         .addSubcommand(sub => sub.setName('role')
-            .setDescription('Set or clear a temporary role ping for a subscription')
+            .setDescription('Set or clear a role ping for a subscription')
             .addStringOption(option => option.setName('id')
                 .setDescription('Subscription ID from /notify list').setRequired(true))
             .addRoleOption(option => option.setName('role')
-                .setDescription('Role to ping. Leave blank to disable the ping.'))),
+                .setDescription('Role to ping. Leave blank to disable the ping.'))
+            .addStringOption(option => option.setName('mode')
+                .setDescription('Keep the mention in a spoiler or remove it after sending')
+                .addChoices({ name: 'Spoiler (default)', value: 'spoiler' }, { name: 'Ghost ping', value: 'ghost' }))),
 
     async execute(interaction) {
         const flags = MessageFlags.Ephemeral;
@@ -42,8 +45,10 @@ module.exports = {
         if (sub === 'add') {
             await interaction.deferReply({ flags });
             try {
-                const destination = interaction.options.getChannel('channel', true);
-                const channel = await interaction.guild.channels.fetch(destination.id);
+                const channelId = interaction.options.getChannel('channel')?.id ||
+                    (guildId === defaults.guildId ? defaults.defaultChannelId : null);
+                if (!channelId) return interaction.editReply('Choose a destination channel.');
+                const channel = await interaction.guild.channels.fetch(channelId);
                 if (!channel?.permissionsFor(interaction.user)?.has(PermissionFlagsBits.ViewChannel)) {
                     return interaction.editReply('Choose a channel you can view.');
                 }
@@ -71,6 +76,7 @@ module.exports = {
             const subscription = subscriptions.find(item => item.id === id);
             if (!subscription) return interaction.reply({ content: 'No subscription matches that ID.', flags });
             const role = interaction.options.getRole('role');
+            const mode = interaction.options.getString('mode') || 'spoiler';
             await interaction.deferReply({ flags });
             if (role) {
                 if (role.id === guildId) return interaction.editReply('Choose a specific role.');
@@ -80,19 +86,21 @@ module.exports = {
                 if (!memberPermissions?.has(PermissionFlagsBits.ViewChannel)) {
                     return interaction.editReply('You need access to the subscription channel.');
                 }
-                if (!botPermissions?.has(PermissionFlagsBits.ReadMessageHistory)) {
+                if (mode === 'ghost' && !botPermissions?.has(PermissionFlagsBits.ReadMessageHistory)) {
                     return interaction.editReply('The bot needs Read Message History in the channel to retry removing the mention.');
                 }
-                if (!role.mentionable && (!botPermissions.has(PermissionFlagsBits.MentionEveryone) ||
+                if (!role.mentionable && (!botPermissions?.has(PermissionFlagsBits.MentionEveryone) ||
                     !memberPermissions.has(PermissionFlagsBits.MentionEveryone))) {
                     return interaction.editReply('Choose a mentionable role, or allow both you and the bot to mention all roles in that channel.');
                 }
             }
-            if (!notifyService.setRole(guildId, id, role?.id ?? null)) {
+            if (!notifyService.setRole(guildId, id, role?.id ?? null, mode)) {
                 return interaction.editReply('No subscription matches that ID.');
             }
             return interaction.editReply({
-                content: role ? `New cards will briefly mention <@&${role.id}>.` : 'Role ping disabled.',
+                content: role
+                    ? `Role set to <@&${role.id}>. ${mode === 'spoiler' ? 'The mention will stay under a spoiler.' : 'The mention will be removed after sending.'}`
+                    : 'Role ping disabled.',
                 allowedMentions: { parse: [] }
             });
         }

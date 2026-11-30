@@ -29,9 +29,11 @@ Use `/notify add` with a source and a destination channel. You need **Manage Ser
 | Instagram | Paste the connected profile URL, such as `https://www.instagram.com/majorgaming.ng/`, or use an RSS.app XML feed if one is available. |
 | Other socials | Paste an RSS.app XML feed URL for a public source it supports, such as X or Bluesky. |
 
-The bot polls feeds about every five minutes while running. Adding a source skips posts already in its feed. Use `/notify list` to see watched feeds and queued notifications, and `/notify remove` with a subscription ID to stop watching a source.
+The bot polls feeds about every five minutes while running. Adding a source skips posts already in its feed. In the MGL server, leaving the channel blank uses the default media channel configured in `src/config/notify.json`. New subscriptions in that channel default to a spoiler-wrapped Community ping.
 
-Use `/notify role id:<subscription-id> role:<role>` to briefly mention a role when posting an alert. The bot edits the same message to remove the mention from the finished card. Leave the role blank to disable it. Discord notification settings determine whether members receive a push alert. The bot needs Read Message History to retry cleanup after a failed edit.
+Use `/notifystatus` to see watched accounts, destination channels, feed health, queued alerts, and role settings. Use `/notify remove` with a subscription ID to stop watching a source.
+
+Use `/notify role id:<subscription-id> role:<role> mode:spoiler` to keep the role mention in `||spoiler tags||`. Choose `mode:ghost` to remove the mention after sending, or leave the role blank to disable the ping. Discord notification settings determine whether members receive a push alert. The bot needs Read Message History to retry cleanup of a ghost ping after a failed edit.
 
 For direct Instagram alerts, set `NOTIFY_INSTAGRAM_ACCOUNT_ID` and `NOTIFY_INSTAGRAM_ACCESS_TOKEN` in the bot host's environment. Use a professional account's ID and Instagram Login access token with `instagram_business_basic`. The bot checks that the token's account matches the profile URL. The connection reads published posts and Reels available from the account's media feed. Stories and Instagram's separate Reposts tab require a source that exposes them.
 

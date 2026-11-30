@@ -15,6 +15,7 @@
         "embed": 1,
         "sticky": 1,
         "notify": 3,
+        "notifystatus": 3,
         "help": 1,
         "extract": 3,
         "media": 2,

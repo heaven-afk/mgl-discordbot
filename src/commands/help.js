@@ -28,6 +28,7 @@ module.exports = {
             '🎨 `/embed` — Create a professional formatted rich embed message',
             '📌 `/sticky` — Manage persistent MGL sticky notes for channels',
             '🔔 `/notify` — Send new social posts to a Discord channel',
+            '📡 `/notifystatus` — Check social feeds, delivery channels, and role pings',
             '📢 `/announce` — Post a structured announcement embed',
             '📣 `/announcement` — Manage and schedule announcements'
         ];

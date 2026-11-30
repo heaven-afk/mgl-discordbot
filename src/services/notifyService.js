@@ -7,6 +7,7 @@ const {
 } = require('discord.js');
 const { textDisplay } = require('../modules/componentMessage');
 const { getFeedUrl, fetchFeed } = require('./notifyFeeds');
+const defaults = require('../config/notify.json');
 
 const POLL_INTERVAL = 5 * 60 * 1000;
 const HISTORY_SIZE = 500;
@@ -14,10 +15,11 @@ const defaultPath = path.join(__dirname, '../storage/notifications.json');
 const logoName = 'mgl-notify-logo.png';
 const logoPath = path.join(__dirname, '../assets', logoName);
 
-function withRoleMention(payload, roleId) {
+function withRoleMention(payload, roleId, mode = 'ghost') {
+    const mention = `<@&${roleId}>`;
     return {
         ...payload,
-        components: [textDisplay(`<@&${roleId}>`), ...payload.components],
+        components: [textDisplay(mode === 'spoiler' ? `||${mention}||` : mention), ...payload.components],
         allowedMentions: { parse: [], roles: [roleId] }
     };
 }
@@ -81,6 +83,7 @@ class NotifyService {
         this.storagePath = storagePath;
         this.readFeed = readFeed;
         this.subscriptions = [];
+        this.health = new Map();
         this.ready = false;
     }
 
@@ -122,6 +125,10 @@ class NotifyService {
         return this.subscriptions.filter(subscription => subscription.guildId === guildId);
     }
 
+    recordHealth(id, changes) {
+        this.health.set(id, { ...this.health.get(id), ...changes });
+    }
+
     async add(guildId, channelId, source) {
         const url = getFeedUrl(source.trim());
         const checkDuplicate = () => {
@@ -151,7 +158,12 @@ class NotifyService {
             seen: feed.posts.map(post => post.id),
             pending: []
         };
+        if (guildId === defaults.guildId && channelId === defaults.defaultChannelId) {
+            subscription.roleId = defaults.defaultRoleId;
+            subscription.roleMode = 'spoiler';
+        }
         this.save([...this.subscriptions, subscription]);
+        this.recordHealth(subscription.id, { checkedAt: Date.now(), feedFailed: false, count: feed.posts.length });
         return subscription;
     }
 
@@ -159,13 +171,14 @@ class NotifyService {
         const subscription = this.list(guildId).find(item => item.id === id);
         if (!subscription) return false;
         this.save(this.subscriptions.filter(item => item !== subscription));
+        this.health.delete(id);
         return true;
     }
 
-    setRole(guildId, id, roleId) {
+    setRole(guildId, id, roleId, roleMode) {
         const subscription = this.list(guildId).find(item => item.id === id);
         if (!subscription) return false;
-        this.update(subscription, { roleId });
+        this.update(subscription, { roleId, roleMode });
         return true;
     }
 
@@ -184,6 +197,7 @@ class NotifyService {
                 if (!feeds.has(subscription.url)) feeds.set(subscription.url, this.readFeed(subscription.url));
                 const feed = await feeds.get(subscription.url);
                 if (!this.subscriptions.includes(subscription)) continue;
+                this.recordHealth(subscription.id, { checkedAt: Date.now(), feedFailed: false, count: feed.posts.length });
 
                 const known = new Set([...subscription.seen, ...subscription.pending.map(post => post.id)]);
                 const newPosts = feed.posts
@@ -194,6 +208,9 @@ class NotifyService {
                     subscription = this.update(subscription, { pending: [...subscription.pending, ...newPosts] });
                 }
             } catch (error) {
+                if (this.subscriptions.some(item => item.id === subscription.id)) {
+                    this.recordHealth(subscription.id, { checkedAt: Date.now(), feedFailed: true });
+                }
                 console.warn(`[Notify] Feed check failed for ${subscription.id}:`, error.message);
             }
 
@@ -201,6 +218,9 @@ class NotifyService {
             try {
                 await this.deliver(subscription);
             } catch (error) {
+                if (this.subscriptions.some(item => item.id === subscription.id)) {
+                    this.recordHealth(subscription.id, { deliveryFailed: true });
+                }
                 console.warn(`[Notify] Delivery failed for ${subscription.id}:`, error.message);
             }
         }
@@ -224,7 +244,7 @@ class NotifyService {
             const role = channel.guild?.roles.cache.get(subscription.roleId);
             if (role && role.id !== subscription.guildId &&
                 (role.mentionable || channel.permissionsFor(this.client.user)?.has(PermissionFlagsBits.MentionEveryone))) {
-                payload = withRoleMention(payload, role.id);
+                payload = withRoleMention(payload, role.id, subscription.roleMode);
             }
             const message = await channel.send({ ...payload, nonce, enforceNonce: true });
             const hasMention = this.hasTemporaryMention(message);
@@ -234,6 +254,7 @@ class NotifyService {
                 return;
             }
             subscription = current;
+            this.recordHealth(subscription.id, { deliveredAt: Date.now(), deliveryFailed: false });
             subscription = this.update(subscription, {
                 pending,
                 seen: [...subscription.seen, post.id].slice(-HISTORY_SIZE),
